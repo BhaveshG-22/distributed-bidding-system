@@ -1,0 +1,35 @@
+{
+  "name": "auction-service",
+  "version": "1.0.0",
+  "description": "Auction Core Service for Distributed Bidding System",
+  "main": "app.js",
+  "scripts": {
+    "start": "node app.js",
+    "dev": "nodemon app.js",
+    "test": "jest --watchAll --verbose"
+  },
+  "keywords": [
+    "auction",
+    "microservice",
+    "distributed-systems"
+  ],
+  "author": "Project Group 4",
+  "license": "MIT",
+  "dependencies": {
+    "express": "^4.18.2",
+    "mongoose": "^7.6.3",
+    "bcryptjs": "^2.4.3",
+    "jsonwebtoken": "^9.0.2",
+    "kafkajs": "^2.2.4",
+    "ioredis": "^5.3.2",
+    "cors": "^2.8.5",
+    "morgan": "^1.10.0",
+    "dotenv": "^16.3.1",
+    "winston": "^3.11.0"
+  },
+  "devDependencies": {
+    "nodemon": "^3.0.1",
+    "jest": "^29.7.0",
+    "supertest": "^6.3.3"
+  }
+}
