@@ -1,60 +1,162 @@
 version: '3.8'
+
 services:
+  # Zookeeper for Kafka coordination
   zookeeper:
-    container_name: zookeper
+    container_name: zookeeper
     image: wurstmeister/zookeeper
     ports:
-      - 2181:2181
+      - "2181:2181"
+    networks:
+      - auction-network
+
+  # Kafka message broker
   kafka:
     container_name: kafka
     image: wurstmeister/kafka
     ports:
-      - 9092:9092
-    volumes:
-      - ./data/kafka:/var/run/docker.sock
+      - "9092:9092"
     environment:
-      - KAFKA_ADVERTISED_HOST_NAME=kafka
-      - KAFKA_ZOOKEEPER_CONNECT=zookeeper:2181
+      KAFKA_ADVERTISED_HOST_NAME: kafka
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_CREATE_TOPICS: "auction-events:1:1,bid-events:1:1,notification-events:1:1"
+    depends_on:
+      - zookeeper
+    networks:
+      - auction-network
+
+  # MongoDB for primary data storage
   mongo:
     container_name: mongo
-    image: mongo
+    image: mongo:6.0
     ports:
-      - 27018:27017
+      - "27017:27017"
     volumes:
       - ./data/mongo:/data/db
-  postgres:
-    container_name: postgres
-    image: postgres
-    ports:
-      - 5432:5432
-    volumes:
-      - ./data/postgres:/var/lib/postgresql/data
     environment:
-      - POSTGRES_USER=postgres
-      - POSTGRES_PASSWORD=postgres
-      - POSTGRES_DB=postgres
-  app1:
-    container_name: app1
-    build: ./Services/auction-service/app1
-    ports:
-      - 8080:8080
-    environment:
-      - PORT=8080
-      - POSTGRES_URL=postgres://postgres:postgres@postgres:5432/postgres
-      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
-      - KAFKA_TOPIC=topic1
-    depends_on:
-      - postgres
-      - kafka
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD: admin123
+    command: mongod --replSet rs0
+    networks:
+      - auction-network
 
-  app2:
-    container_name: app2
-    build: ./Services/websocket-service/app1
+  # Redis for caching and pub/sub
+  redis:
+    container_name: redis
+    image: redis:7-alpine
     ports:
-      - 8081:8080
+      - "6379:6379"
+    volumes:
+      - ./data/redis:/data
+    networks:
+      - auction-network
+
+  # Auction Core Service
+  auction-service:
+    container_name: auction-service
+    build: ./Services/auction-service
+    ports:
+      - "3001:3001"
     environment:
-      - PORT=8080
-      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
-      - KAFKA_TOPIC=topic1
+      PORT: 3001
+      NODE_ENV: development
+      MONGODB_URI: mongodb://admin:admin123@mongo:27017/auction-db?authSource=admin
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      KAFKA_BROKERS: kafka:9092
+      JWT_SECRET: your-super-secret-jwt-key-change-in-production
+      JWT_EXPIRES_IN: 7d
     depends_on:
+      - mongo
+      - redis
       - kafka
+    networks:
+      - auction-network
+    restart: unless-stopped
+
+  # WebSocket Service for real-time communication
+  websocket-service:
+    container_name: websocket-service
+    build: ./Services/websocket-service
+    ports:
+      - "3002:3002"
+    environment:
+      PORT: 3002
+      NODE_ENV: development
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      KAFKA_BROKERS: kafka:9092
+    depends_on:
+      - redis
+      - kafka
+    networks:
+      - auction-network
+    restart: unless-stopped
+
+  # Notification Service
+  notification-service:
+    container_name: notification-service
+    build: ./Services/notification-service
+    ports:
+      - "3003:3003"
+    environment:
+      PORT: 3003
+      NODE_ENV: development
+      MONGODB_URI: mongodb://admin:admin123@mongo:27017/auction-db?authSource=admin
+      KAFKA_BROKERS: kafka:9092
+      EMAIL_HOST: smtp.gmail.com
+      EMAIL_PORT: 587
+      EMAIL_USER: your-email@gmail.com
+      EMAIL_PASSWORD: your-app-password
+      EMAIL_FROM: Auction System <noreply@auction.com>
+    depends_on:
+      - mongo
+      - kafka
+    networks:
+      - auction-network
+    restart: unless-stopped
+
+  # Scheduler Service with leader election
+  scheduler-service:
+    container_name: scheduler-service
+    build: ./Services/scheduler-service
+    ports:
+      - "3004:3004"
+    environment:
+      PORT: 3004
+      NODE_ENV: development
+      MONGODB_URI: mongodb://admin:admin123@mongo:27017/auction-db?authSource=admin
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      KAFKA_BROKERS: kafka:9092
+    depends_on:
+      - mongo
+      - redis
+      - kafka
+    networks:
+      - auction-network
+    restart: unless-stopped
+
+  # Frontend React Application
+  frontend:
+    container_name: frontend
+    build: ./client
+    ports:
+      - "3000:3000"
+    environment:
+      VITE_API_URL: http://localhost:3001
+      VITE_WS_URL: http://localhost:3002
+    depends_on:
+      - auction-service
+      - websocket-service
+    networks:
+      - auction-network
+    restart: unless-stopped
+
+networks:
+  auction-network:
+    driver: bridge
+
+volumes:
+  mongo-data:
+  redis-data:
