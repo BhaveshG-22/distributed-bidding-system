@@ -1,0 +1,27 @@
+{
+  "name": "websocket-service",
+  "version": "1.0.0",
+  "description": "WebSocket Service for Real-Time Bidding Communication",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "nodemon server.js"
+  },
+  "keywords": [
+    "websocket",
+    "socket.io",
+    "real-time"
+  ],
+  "author": "Project Group 4",
+  "license": "MIT",
+  "dependencies": {
+    "express": "^4.18.2",
+    "socket.io": "^4.7.2",
+    "kafkajs": "^2.2.4",
+    "ioredis": "^5.3.2",
+    "dotenv": "^16.3.1"
+  },
+  "devDependencies": {
+    "nodemon": "^3.0.1"
+  }
+}
