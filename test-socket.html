@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html>
+  <body>
+    <h2>WebSocket Test</h2>
+    <pre id="log"></pre>
+
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+    <script>
+      const log = (msg) => {
+        document.getElementById("log").textContent += msg + "\n";
+      };
+
+      const socket = io("http://localhost:8081"); // APP2 external port
+
+      socket.on("connect", () => {
+        log("Connected: " + socket.id);
+        socket.emit("joinAuction", "123");
+      });
+
+      socket.on("bidUpdated", (event) => {
+        log("BID UPDATED: " + JSON.stringify(event));
+      });
+    </script>
+  </body>
+</html>
